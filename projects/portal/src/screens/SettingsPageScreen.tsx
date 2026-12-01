@@ -2,7 +2,11 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { COLOR, FONT, TABLE } from '@/design/tokens'
 import { useIsMobile } from '@/design/viewport'
 import { AppShell } from '@/components/AppShell'
-import { Btn as Button } from '@ds/Btn'
+import { Btn as Button, Btn } from '@ds/Btn'
+import { FormField, fieldBoxStyle, fieldTextStyle } from '@ds/Field'
+import { Dropdown, MenuOption } from '@ds/Menu'
+import { Modal, ModalFooter } from '@ds/Modal'
+import { Switch } from '@ds/Switch'
 import { FolderHeader } from '@/components/FolderHeader'
 import { FilterChip, SearchField } from '@/components/Hero'
 import { Icon } from '@/components/icons'
@@ -236,11 +240,173 @@ const CONTACT_GROUP_COLUMNS: Column<ContactGroup>[] = [
   },
 ]
 
+/* ------------------------------------------------------ controle de expiração */
+
+/*
+ * Simulação da tela como ela é no Weknow web: o mesmo desenho do Cadastro de
+ * usuários (título, busca "Buscar..." no corpo, grade sem moldura e com os
+ * papéis por extenso). Não é redesenho. A única mudança em relação à tela
+ * entregue é o campo Situação, que saiu da faixa própria entre a busca e a
+ * grade e foi para a linha da busca, encostado na borda direita.
+ */
+
+type StatusFilter = 'all' | 'active' | 'inactive'
+
+const STATUS_OPTIONS: { id: StatusFilter; label: string }[] = [
+  { id: 'all', label: 'Todos' },
+  { id: 'active', label: 'Ativo' },
+  { id: 'inactive', label: 'Inativo' },
+]
+
+/** O seletor do sistema web (campo preenchido, rótulo pequeno em cima do valor), na altura da busca. */
+function StatusSelect({ value, onChange }: { value: StatusFilter; onChange: (v: StatusFilter) => void }) {
+  return (
+    <Dropdown
+      minWidth={200}
+      trigger={({ open, toggle }) => (
+        <button
+          type="button"
+          onClick={toggle}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label="Situação"
+          className="relative flex flex-col justify-center text-left w-[200px] h-[48px] pl-3 pr-9 rounded-t-[4px] transition-colors bg-[var(--wk-surface-subtle)] hover:bg-[var(--wk-list-hover)]"
+          style={{ borderBottom: `1px solid ${open ? COLOR.primary : COLOR.textSecondary}` }}
+        >
+          <span className="text-[11px] leading-[14px]" style={{ fontFamily: FONT, color: open ? COLOR.primary : COLOR.textSecondary }}>
+            Situação
+          </span>
+          <span className="text-[14px] leading-[20px]" style={{ fontFamily: FONT, color: COLOR.text }}>
+            {STATUS_OPTIONS.find((o) => o.id === value)?.label}
+          </span>
+          <Icon
+            name="arrow_drop_down"
+            size={24}
+            color={COLOR.textSecondary}
+            className={`absolute right-2 top-1/2 -translate-y-1/2${open ? ' wk-flip' : ''}`}
+          />
+        </button>
+      )}
+    >
+      {(close) =>
+        STATUS_OPTIONS.map((o) => (
+          <MenuOption
+            key={o.id}
+            checked={value === o.id}
+            label={o.label}
+            onSelect={() => {
+              onChange(o.id)
+              close()
+            }}
+          />
+        ))
+      }
+    </Dropdown>
+  )
+}
+
+/* Grade do sistema web: cabeçalho 13/500, célula 14, fio de 8% embaixo de
+   cada linha, 24 de respiro nas pontas e 12 entre colunas. */
+const GRID_COLS = 'minmax(72px, 0.6fr) minmax(160px, 2fr) minmax(150px, 1.6fr) minmax(130px, 1.1fr) minmax(90px, 0.8fr) 56px'
+const GRID_LINE = '1px solid var(--wk-row-divider)'
+
+function ExpiryGrid({ rows, onEdit }: { rows: User[]; onEdit: (u: User) => void }) {
+  const head = { fontFamily: FONT, fontSize: 13, fontWeight: 500, color: COLOR.textSecondary } as const
+  const cell = { fontFamily: FONT, fontSize: 14, lineHeight: '20px', color: COLOR.text } as const
+  return (
+    <div className="overflow-x-auto">
+      <div className="min-w-[680px]">
+        <div className="grid items-center" style={{ gridTemplateColumns: GRID_COLS, minHeight: 56, borderBottom: GRID_LINE }}>
+          {['Código', 'Nome', 'Papéis', 'Data de expiração', 'Situação'].map((label, i) => (
+            <span key={label} style={{ ...head, paddingLeft: i === 0 ? 24 : 12, paddingRight: 12 }}>
+              {label}
+            </span>
+          ))}
+          <span />
+        </div>
+        {rows.map((u) => (
+          <div
+            key={u.code}
+            className="grid items-center transition-colors hover:bg-[var(--wk-surface-subtle)]"
+            style={{ gridTemplateColumns: GRID_COLS, minHeight: 64, paddingBlock: 8, borderBottom: GRID_LINE }}
+          >
+            <span style={{ ...cell, color: COLOR.textSecondary, paddingLeft: 24, paddingRight: 12 }}>{u.code}</span>
+            <span style={{ ...cell, paddingInline: 12 }}>{u.name}</span>
+            <span style={{ ...cell, paddingInline: 12 }}>{u.roles.join(', ')}</span>
+            <span style={{ ...cell, paddingInline: 12 }}>{formatDate(u.expiresAt)}</span>
+            <span style={{ ...cell, paddingInline: 12 }}>{u.active ? 'Ativo' : 'Inativo'}</span>
+            <span className="flex justify-end pr-6">
+              <button
+                type="button"
+                onClick={() => onEdit(u)}
+                title="Editar"
+                aria-label={`Editar ${u.name}`}
+                className="wk-icon-btn flex items-center justify-center size-8"
+              >
+                <Icon name="edit" size={20} color={COLOR.navLabel} />
+              </button>
+            </span>
+          </div>
+        ))}
+        {rows.length === 0 && (
+          <p className="px-6 py-8 text-center text-[14px]" style={{ fontFamily: FONT, color: COLOR.textMuted }}>
+            Nenhum usuário encontrado.
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** O Editar da tela: data de expiração e situação de um usuário. */
+function ExpiryModal({ user, onSave, onClose }: { user: User; onSave: (next: User) => void; onClose: () => void }) {
+  const [date, setDate] = useState(user.expiresAt ?? '')
+  const [active, setActive] = useState(user.active)
+  const [focused, setFocused] = useState(false)
+
+  return (
+    <Modal title={`Editar ${user.name}`} onClose={onClose}>
+      <div style={{ paddingInline: 24 }}>
+        <FormField label="Data de expiração" hint="Em branco, o acesso não expira.">
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            className="wk-date w-full bg-transparent outline-none"
+            style={{ ...fieldBoxStyle({ focused }), ...fieldTextStyle }}
+          />
+        </FormField>
+        <div className="flex items-center justify-between gap-4 pb-6">
+          <span style={fieldTextStyle}>Ativo</span>
+          <Switch checked={active} onChange={setActive} label="Ativo" />
+        </div>
+      </div>
+      <ModalFooter>
+        <Btn variant="ghost" onClick={onClose}>
+          Cancelar
+        </Btn>
+        <Btn
+          variant="primary"
+          onClick={() => {
+            onSave({ ...user, active, expiresAt: date || undefined })
+            onClose()
+          }}
+        >
+          Salvar
+        </Btn>
+      </ModalFooter>
+    </Modal>
+  )
+}
+
 /* --------------------------------------------------------------------- tela */
 
-type Content = 'users' | 'user-groups' | 'contact-groups' | 'mcp' | 'stub'
+type Content = 'users' | 'user-groups' | 'contact-groups' | 'expiration' | 'mcp' | 'stub'
 
 function contentOf(pageId: string): Content {
+  if (pageId === 'controle-de-expiracao') return 'expiration'
   if (pageId === 'conectar-claude-chatgpt') return 'mcp'
   if (pageId === 'usuarios') return 'users'
   if (pageId === 'grupos-de-usuarios') return 'user-groups'
@@ -253,10 +419,19 @@ export function SettingsPageScreen({ pageId, onRoute }: { pageId: string; onRout
   const [query, setQuery] = useState('')
   const page = findSettingsPage(pageId)
   const q = normalize(query.trim())
+  /* O cadastro como a maquete o conhece agora: o Editar do Controle de
+     expiração grava aqui, e Usuários lê daqui também. */
+  const [people, setPeople] = useState(USERS)
+  const [status, setStatus] = useState<StatusFilter>('all')
+  const [editing, setEditing] = useState<User>()
 
   const users = useMemo(
-    () => USERS.filter((u) => !q || normalize(`${u.name} ${u.email} ${u.userGroups.join(' ')}`).includes(q)),
-    [q],
+    () => people.filter((u) => !q || normalize(`${u.name} ${u.email} ${u.userGroups.join(' ')}`).includes(q)),
+    [q, people],
+  )
+  const expiring = useMemo(
+    () => users.filter((u) => status === 'all' || (status === 'active') === u.active),
+    [users, status],
   )
   const userGroups = useMemo(
     () => USER_GROUPS.filter((g) => !q || normalize(`${g.name} ${g.description}`).includes(q)),
@@ -324,12 +499,36 @@ export function SettingsPageScreen({ pageId, onRoute }: { pageId: string; onRout
         />
       ),
     },
+    expiration: {
+      node: (
+        <>
+          {/* A mudança proposta: Situação na mesma faixa da busca. A tela fica
+              com as três faixas das outras (título, busca, grade), com os
+              mesmos 48 entre elas, em vez de ganhar uma quarta só para o filtro. */}
+          <div className={`flex gap-4 ${isMobile ? 'flex-col items-stretch mb-6' : 'items-center mt-8 mb-12'}`}>
+            <div className="flex-1 min-w-0">
+              <SearchField query={query} onQuery={setQuery} placeholder="Buscar..." />
+            </div>
+            <StatusSelect value={status} onChange={setStatus} />
+          </div>
+          <ExpiryGrid rows={expiring} onEdit={setEditing} />
+          {editing && (
+            <ExpiryModal
+              user={editing}
+              onClose={() => setEditing(undefined)}
+              onSave={(next) => setPeople((all) => all.map((u) => (u.code === next.code ? next : u)))}
+            />
+          )}
+        </>
+      ),
+    },
     mcp: { node: <McpConnect /> },
     stub: { node: <Stub name={page.name} description={page.description} icon={page.icon} /> },
   }
 
   const current = table[content]
-  const searchable = content !== 'stub' && content !== 'mcp'
+  /* O Controle de expiração tem a busca no corpo, como no Weknow web. */
+  const searchable = content !== 'stub' && content !== 'mcp' && content !== 'expiration'
 
   /**
    * A busca da tela assume a barra de topo, como acontece dentro de uma pasta

@@ -79,6 +79,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         siblings: ACCESS,
         stub: true,
       },
+      {
+        id: 'controle-de-expiracao',
+        name: 'Controle de expiração',
+        description: 'Controle a situação e a data de expiração do acesso dos usuários.',
+        icon: 'event_busy',
+        keywords: ['expiracao', 'validade', 'prazo', 'vencimento', 'bloqueio', 'inativo', 'situacao'],
+      },
     ],
   },
   {

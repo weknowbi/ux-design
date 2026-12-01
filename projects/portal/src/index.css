@@ -500,3 +500,10 @@ body {
 @media (hover: none) {
   * { -webkit-tap-highlight-color: transparent; }
 }
+
+/* O calendário nativo do campo de data segue o tema da página, e não o do
+   sistema: com o Weknow escuro e o Windows claro, o ícone saía preto sobre
+   preto. */
+:root[data-theme='dark'] .wk-date {
+  color-scheme: dark;
+}
