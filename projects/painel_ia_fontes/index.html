@@ -1041,9 +1041,11 @@ ul.versions + .note { padding-left: 12px; }
 
   /* ─── histórico: a linha mostra quando e o pedido (uma linha só); abrir
      mostra o pedido inteiro e as ações:
-       outra versão               Visualizar · Publicar
+       versão fora da tela        Visualizar · Publicar (inclusive a que
+                                  estava em uso: visualizá-la é o mesmo
+                                  que Cancelar)
        a que está sendo vista     Publicar · Cancelar
-       a que está em uso          Publicar (se ainda não é a publicada) ─── */
+       a que está em uso, na tela Publicar (se ainda não é a publicada) ─── */
   /* Abrir e fechar um item do histórico, no mesmo movimento das fontes:
      cada item muda da altura antiga para a nova (o que abre cresce, o que
      fecha encolhe, juntos), o conteúdo novo surge e a seta gira. 180ms
@@ -1087,11 +1089,10 @@ ul.versions + .note { padding-left: 12px; }
         const isOpen = v.n === selected;
         const isViewed = v.n === viewing;
         const state = verState(v.n);
-        const inUse = base === null ? v.n === viewing : v.n === base;
         const pubBtn = v.n !== published ? `<button class="btn primary" type="button" data-act="publish" data-n="${v.n}">Publicar</button>` : '';
-        const body = inUse ? pubBtn
-          : isViewed ? pubBtn + `<button class="btn ghost" type="button" data-act="cancel">Cancelar</button>`
-          : `<button class="btn secondary" type="button" data-act="view" data-n="${v.n}">Visualizar</button>` + pubBtn;
+        const body = !isViewed ? `<button class="btn secondary" type="button" data-act="view" data-n="${v.n}">Visualizar</button>` + pubBtn
+          : base !== null ? pubBtn + `<button class="btn ghost" type="button" data-act="cancel">Cancelar</button>`
+          : pubBtn;
         return `<li class="ver${isOpen ? ' open' : ''}">` +
           `<button class="ver-row" type="button" data-ver="${v.n}" aria-expanded="${isOpen}">` +
           `<span class="ver-top"><span class="ver-when">${esc(fmtWhen(v.at))}</span>` +
