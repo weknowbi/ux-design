@@ -26,6 +26,9 @@ export default function App() {
 
   if (route.name === 'settings') return <SettingsScreen onRoute={onRoute} />
   if (route.name === 'dashboard') return <DashboardScreen dashboardId={route.id} onRoute={onRoute} />
+  // O segundo nível das configurações, como em produção (#/userManagement).
+  if (route.name === 'settings-page' && route.page === 'gerenciar-usuarios')
+    return <SettingsScreen key="usuarios" level="usuarios" onRoute={onRoute} />
   if (route.name === 'settings-page') return <SettingsPageScreen pageId={route.page} onRoute={onRoute} />
   return <PortalScreen onRoute={onRoute} />
 }
